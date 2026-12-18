@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitor de liquidez BTC</title>
+<style>
+:root{--bg:#eef1f4;--pn:#fff;--bd:#d5dbe1;--tx:#17202a;--mu:#5f6b78;--up:#0f9d7a;--dn:#d6453d;--ac:#b7791f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:0 auto;padding:14px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 10px}
+section{background:var(--pn);border:1px solid var(--bd);border-radius:2px;padding:14px;margin-top:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.k{color:var(--mu);font-size:12px}
+.v{font-size:19px;font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+button,select{background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:2px;padding:5px 10px;font:inherit;cursor:pointer}
+button.on{background:var(--tx);color:var(--pn);border-color:var(--tx)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.bar{height:6px;background:#e3e8ed;position:relative;margin:8px 0 4px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--tx)}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ac)}
+.w{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{color:var(--mu);font-weight:500}
+tr.ev{cursor:pointer}tr.ev:hover{background:var(--bg)}
+.up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
+#g{height:420px}#go,#gf{height:120px;margin-top:4px}
+@media(max-width:600px){#g{height:320px}}
+</style></head><body><main>
+<div class="top"><h1>Monitor de liquidez BTC</h1><div id="est" class="k">Cargando…</div></div>
+<section><div class="grid" id="res"></div></section>
+<section><h2>Condiciones de la última vela cerrada (1h)</h2><div class="grid" id="cond"></div></section>
+<section>
+<div class="top"><h2>Gráfico</h2><div>
+<button data-tf="1h" class="on">1h</button> <button data-tf="4h">4h</button> <button data-tf="12h">12h</button>
+<button id="bn" class="on">Niveles</button> <button id="bf">Ver todo</button></div></div>
+<div id="g"></div>
+<div class="k">Open interest (BTC, OKX)</div><div id="go"></div>
+<div class="k">Funding (%, OKX)</div><div id="gf"></div>
+<div class="k">Hora de Colombia (UTC-5). Flechas = barridos: ▲ mínimos, ▼ máximos; naranja = variante A. Las líneas punteadas son niveles vigentes.</div>
+</section>
+<section><h2>Niveles vigentes</h2><div class="w"><table id="tn"></table></div></section>
+<section><h2>Estadísticas por variante</h2><div class="w"><table id="ts"></table></div><div class="k" id="aviso"></div></section>
+<section>
+<div class="top"><h2>Historial de eventos</h2><div>
+<select id="ft"><option value="">Tipo: todos</option><option value="minimos">Mínimos</option><option value="maximos">Máximos</option></select>
+<select id="fv"><option value="">Variante: todas</option><option>A</option><option>B</option><option>C</option></select>
+<button id="csv">Descargar CSV</button></div></div>
+<div class="w"><table id="te"></table></div>
+<div class="k">Toca un evento para verlo en el gráfico.</div>
+</section>
+<p class="k">Herramienta informativa, no es asesoría financiera. Precios spot de Binance; funding y open interest de OKX.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+const $=s=>document.querySelector(s),OFF=18000,DUR={'1h':3600e3,'4h':144e5,'12h':432e5};
+const f=(n,d=2)=>n==null||n===''||isNaN(n)?'–':(+n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fc=ms=>new Date(ms-OFF*1000).toISOString().slice(0,16).replace('T',' ');
+const cls=x=>x>0?'up':x<0?'dn':'mu',TFB=()=>document.querySelectorAll('[data-tf]');
+let D,tf='1h',ch,cs,co,cf,so,sf,lines=[];
+fetch('data.json?'+Date.now()).then(r=>r.json()).then(d=>{D=d;init()}).catch(()=>$('#est').textContent='No se pudo cargar data.json');
+
+function init(){
+ const m=(Date.now()-D.actualizado)/6e4,c=m<90?'#0f9d7a':m<180?'#b7791f':'#d6453d',F=D.fuentes,ok=x=>x?'✅':'❌';
+ $('#est').innerHTML=`<span class="dot" style="background:${c}"></span>Datos de ${fc(D.actualizado)} (hace ${m<60?Math.round(m)+' min':(m/60).toFixed(1)+' h'}) · Binance ${ok(F.velas)} · OI ${ok(F.oi)} · Funding ${ok(F.funding)}`;
+ resumen();condiciones();graficos();niveles();stats();eventos();
+}
+function resumen(){
+ const L=D.velas['1h'],u=L[L.length-1],p=L[L.length-25],c24=p?(u[4]/p[4]-1)*100:null,r=L.slice(-24);
+ const c=(k,v,s='')=>`<div><div class="k">${k}</div><div class="v ${s}">${v}</div></div>`;
+ $('#res').innerHTML=c('Precio (cierre de la última vela 1h)',f(D.precio))+c('Cambio 24h',f(c24)+'%',cls(c24))
+  +c('Máximo / mínimo 24h',f(Math.max(...r.map(x=>x[2])),0)+' / '+f(Math.min(...r.map(x=>x[3])),0))
+  +c('Última vela cerrada (apertura)',fc(D.vela_t))+c('Niveles vigentes',D.niveles.length)+c('Eventos registrados',D.eventos.length);
+}
+const bar=(fl,mk)=>{const q=x=>Math.max(0,Math.min(1,x))*100;return `<div class="bar"><i style="width:${q(fl)}%"></i>${mk.map(m=>`<b style="left:${q(m)}%"></b>`).join('')}</div>`};
+function condiciones(){
+ const c=D.condiciones,o=[],mv=Math.max(c.vol_x,c.vol_umbral*1.5),fu=c.funding;
+ o.push(`<div><b>Volumen</b> ${f(c.vol_x,1)}x el promedio (marca: ${c.vol_umbral}x)${bar(c.vol_x/mv,[c.vol_umbral/mv])}<span class="k">${c.vol_x>=c.vol_umbral?'Cumple':'No cumple'}</span></div>`);
+ if(c.oi_cambio==null||c.oi_umbral==null)o.push('<div><b>Caída de OI</b><br><span class="k">Sin datos suficientes</span></div>');
+ else{const x=Math.max(-c.oi_cambio,0),t=Math.max(-c.oi_umbral,0),m=Math.max(x,t,.01)*1.3;
+  o.push(`<div><b>Caída de OI</b> ${f(c.oi_cambio)}% (umbral ${f(c.oi_umbral)}%)${bar(x/m,[t/m])}<span class="k">${c.oi_cambio<0&&c.oi_cambio<=c.oi_umbral?'Cumple':'No cumple'}</span></div>`)}
+ if(!fu)o.push('<div><b>Funding</b><br><span class="k">Sin datos suficientes</span></div>');
+ else{const lo=Math.min(fu.actual,fu.bajo),r=(Math.max(fu.actual,fu.alto)-lo)||1,p=x=>(x-lo)/r;
+  o.push(`<div><b>Funding</b> ${f(fu.actual,4)}% (extremo bajo ≤ ${f(fu.bajo,4)}%, alto ≥ ${f(fu.alto,4)}%)${bar(p(fu.actual),[p(fu.bajo),p(fu.alto)])}<span class="k">${fu.actual<=fu.bajo?'Extremo bajo: favorece mínimos':fu.actual>=fu.alto?'Extremo alto: favorece máximos':'Normal'}</span></div>`)}
+ $('#cond').innerHTML=o.join('');
+}
+function graficos(){
+ const o={autoSize:true,layout:{background:{color:'#ffffff'},textColor:'#5f6b78'},grid:{vertLines:{color:'#edf0f3'},horzLines:{color:'#edf0f3'}},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:5}};
+ ch=LightweightCharts.createChart($('#g'),o);
+ cs=ch.addCandlestickSeries({upColor:'#0f9d7a',downColor:'#d6453d',borderVisible:false,wickUpColor:'#0f9d7a',wickDownColor:'#d6453d'});
+ const s={...o,handleScroll:false,handleScale:false};
+ co=LightweightCharts.createChart($('#go'),s);so=co.addLineSeries({color:'#17202a',lineWidth:2});
+ cf=LightweightCharts.createChart($('#gf'),s);sf=cf.addLineSeries({color:'#b7791f',lineWidth:2});
+ so.setData(D.oi.map(x=>({time:x[0]/1e3-OFF,value:x[1]})));
+ sf.setData(D.funding.map(x=>({time:x[0]/1e3-OFF,value:x[1]})));
+ ch.timeScale().subscribeVisibleTimeRangeChange(r=>{if(r)try{co.timeScale().setVisibleRange(r);cf.timeScale().setVisibleRange(r)}catch(e){}});
+ TFB().forEach(b=>b.onclick=()=>{tf=b.dataset.tf;sel();pintar(true)});
+ $('#bn').onclick=e=>{e.target.classList.toggle('on');pintar(false)};
+ $('#bf').onclick=()=>ch.timeScale().fitContent();
+ pintar(true);
+}
+const sel=()=>TFB().forEach(x=>x.classList.toggle('on',x.dataset.tf==tf));
+function pintar(fit){
+ const d=DUR[tf],V=D.velas[tf],t0=V[0][0]/1e3-OFF;
+ cs.setData(V.map(v=>({time:v[0]/1e3-OFF,open:v[1],high:v[2],low:v[3],close:v[4]})));
+ lines.forEach(l=>cs.removePriceLine(l));lines=[];
+ if($('#bn').classList.contains('on'))D.niveles.forEach(n=>lines.push(cs.createPriceLine({price:n.precio,color:n.tipo=='maximos'?'#d6453d':'#0f9d7a',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:n.origen})));
+ cs.setMarkers(D.eventos.map(e=>({time:Math.floor(e.t_ms/d)*d/1e3-OFF,position:e.tipo=='minimos'?'belowBar':'aboveBar',color:e.A=='si'?'#e08a00':e.tipo=='minimos'?'#0f9d7a':'#d6453d',shape:e.tipo=='minimos'?'arrowUp':'arrowDown',text:e.puntos+'/5'})).filter(m=>m.time>=t0).sort((a,b)=>a.time-b.time));
+ if(fit)ch.timeScale().setVisibleLogicalRange({from:V.length-120,to:V.length+5});
+}
+function niveles(){
+ const r=D.niveles.map(n=>({...n,d:(n.precio/D.precio-1)*100})).sort((a,b)=>Math.abs(a.d)-Math.abs(b.d));
+ $('#tn').innerHTML='<tr><th>Tipo</th><th>Origen</th><th>Nivel</th><th>Distancia al precio</th><th>Niveles casi iguales</th><th>Formado</th></tr>'
+ +(r.map(n=>`<tr><td class="${n.tipo=='maximos'?'dn':'up'}">${n.tipo=='maximos'?'Máximo':'Mínimo'}</td><td>${n.origen}</td><td>${f(n.precio)}</td><td>${n.d>0?'+':''}${f(n.d)}%</td><td>${n.iguales}</td><td>${fc(n.t).slice(0,10)}</td></tr>`).join('')||'<tr><td>No hay niveles vigentes</td></tr>');
+}
+function stats(){
+ let h='<tr><th>Variante</th><th>Eventos</th><th>Con dato a 4h</th><th>A favor a 4h</th><th>Cambio medio 4h*</th><th>Con dato a 24h</th><th>A favor a 24h</th><th>Cambio medio 24h*</th></tr>';
+ for(const v of 'ABC'){
+  const E=D.eventos.filter(e=>e[v]=='si'),row=[v,E.length];
+  for(const c of ['cambio_4h_pct','cambio_24h_pct']){
+   const X=E.filter(e=>e[c]!=='').map(e=>({r:+e[c],s:e.tipo=='minimos'?1:-1})),n=X.length,ok=X.filter(x=>x.r*x.s>0).length;
+   row.push(n,n?`${ok}/${n} (${Math.round(100*ok/n)}%)`:'–',n?f(X.reduce((a,x)=>a+x.r*x.s,0)/n)+'%':'–');
+  }
+  h+='<tr>'+row.map(x=>`<td>${x}</td>`).join('')+'</tr>';
+ }
+ $('#ts').innerHTML=h;
+ $('#aviso').textContent='*Medido a favor del giro esperado: subida tras un barrido de mínimos, bajada tras uno de máximos. Con pocos eventos estas cifras no son concluyentes.';
+}
+function eventos(){
+ const rc=x=>x===''?'<td class="mu">–</td>':`<td class="${cls(+x)}">${x}%</td>`,mk=x=>x=='si'?'✅':'·';
+ const draw=()=>{const t=$('#ft').value,v=$('#fv').value,E=D.eventos.filter(e=>(!t||e.tipo==t)&&(!v||e[v]=='si')).sort((a,b)=>b.t_ms-a.t_ms);
+  $('#te').innerHTML='<tr><th>Fecha (Colombia)</th><th>Tipo</th><th>Nivel</th><th>Origen</th><th>Puntos</th><th>A</th><th>B</th><th>C</th><th>Cierre</th><th>Cambio 4h</th><th>Cambio 24h</th></tr>'
+  +E.map(e=>`<tr class="ev" data-t="${e.t_ms}"><td>${e.fecha_colombia}</td><td class="${e.tipo=='maximos'?'dn':'up'}">${e.tipo=='maximos'?'Máximos':'Mínimos'}</td><td>${f(e.nivel_principal)}</td><td>${e.origen}</td><td>${e.puntos}/5</td><td>${mk(e.A)}</td><td>${mk(e.B)}</td><td>${mk(e.C)}</td><td>${f(e.precio_cierre)}</td>${rc(e.cambio_4h_pct)}${rc(e.cambio_24h_pct)}</tr>`).join('');
+  document.querySelectorAll('tr.ev').forEach(r=>r.onclick=()=>ir(+r.dataset.t))};
+ $('#ft').onchange=$('#fv').onchange=draw;draw();
+ $('#csv').onclick=()=>{const k=Object.keys(D.eventos[0]||{}),s=[k.join(',')].concat(D.eventos.map(e=>k.map(x=>e[x]).join(','))).join('\n'),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download='eventos.csv';a.click()};
+}
+function ir(t){
+ tf=t>=D.velas['1h'][0][0]?'1h':'4h';sel();pintar(false);
+ const s=t/1e3-OFF,w=DUR[tf]/1e3*40;
+ try{ch.timeScale().setVisibleRange({from:s-w,to:s+w})}catch(e){}
+ $('#g').scrollIntoView({behavior:'smooth'});
+}
+</script></body></html>
