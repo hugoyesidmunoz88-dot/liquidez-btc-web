@@ -29,11 +29,20 @@ tr.ev{cursor:pointer}tr.ev:hover{background:var(--bg)}
 .up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
 #g{height:420px}#go,#gf{height:120px;margin-top:4px}
 @media(max-width:600px){#g{height:320px}}
+nav{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+nav button{padding:7px 14px}
+summary{cursor:pointer;padding:2px 0}
+summary:focus-visible{outline:2px solid var(--ac)}
+.guia h3{font-size:14px;margin:16px 0 4px}
+.guia p,.guia li{max-width:78ch;margin:4px 0}
+.guia ul{padding-left:20px;margin:4px 0}
 </style></head><body><main>
 <div class="top"><h1>Monitor de liquidez BTC</h1><div id="est" class="k">Cargando…</div></div>
-<section><div class="grid" id="res"></div></section>
-<section><h2>Condiciones de la última vela cerrada (1h)</h2><div class="grid" id="cond"></div></section>
-<section>
+<nav><button data-p="p1" class="on">Resumen</button><button data-p="p2">Gráfico y eventos</button><button data-p="p3">Guía</button></nav><div id="p1" class="pg"><section><div class="grid" id="res"></div></section><section><h2>Condiciones de la última vela cerrada (1h)</h2><div class="grid" id="cond"></div></section><section><details id="dn"><summary><b>Niveles vigentes</b> <span class="k" id="nres"></span></summary>
+<div style="margin:10px 0"><select id="nt"><option value="">Tipo: todos</option><option value="maximos">Máximos</option><option value="minimos">Mínimos</option></select>
+<select id="no"><option value="">Origen: todos</option><option>12h</option><option>4h</option></select>
+<select id="nd"><option value="">Distancia: todas</option><option value="1">Hasta 1%</option><option value="2">Hasta 2%</option><option value="5">Hasta 5%</option></select></div>
+<div class="w" style="max-height:320px;overflow:auto"><table id="tn"></table></div></details></section></div><div id="p2" class="pg" hidden><section>
 <div class="top"><h2>Gráfico</h2><div>
 <button data-tf="1h" class="on">1h</button> <button data-tf="4h">4h</button> <button data-tf="12h">12h</button>
 <button id="bn" class="on">Niveles</button> <button id="bf">Ver todo</button></div></div>
@@ -41,17 +50,52 @@ tr.ev{cursor:pointer}tr.ev:hover{background:var(--bg)}
 <div class="k">Open interest (BTC, OKX)</div><div id="go"></div>
 <div class="k">Funding (%, OKX)</div><div id="gf"></div>
 <div class="k">Hora de Colombia (UTC-5). Flechas = barridos: ▲ mínimos, ▼ máximos; naranja = variante A. Las líneas punteadas son niveles vigentes.</div>
-</section>
-<section><h2>Niveles vigentes</h2><div class="w"><table id="tn"></table></div></section>
-<section><h2>Estadísticas por variante</h2><div class="w"><table id="ts"></table></div><div class="k" id="aviso"></div></section>
-<section>
+</section><section>
 <div class="top"><h2>Historial de eventos</h2><div>
 <select id="ft"><option value="">Tipo: todos</option><option value="minimos">Mínimos</option><option value="maximos">Máximos</option></select>
 <select id="fv"><option value="">Variante: todas</option><option>A</option><option>B</option><option>C</option></select>
 <button id="csv">Descargar CSV</button></div></div>
 <div class="w"><table id="te"></table></div>
 <div class="k">Toca un evento para verlo en el gráfico.</div>
-</section>
+</section><section><h2>Estadísticas por variante</h2><div class="w"><table id="ts"></table></div><div class="k" id="aviso"></div></section></div><div id="p3" class="pg" hidden><section class="guia"><h2>Qué hace el bot</h2>
+<p>Cada hora, GitHub ejecuta el programa. Este descarga las velas de BTC (Binance spot, en 12h, 4h y 1h) y el funding y open interest (OKX). Luego busca <b>barridos de liquidez</b> y, si encuentra uno nuevo, te avisa por Telegram y lo guarda en el historial.</p>
+<h3>1. Niveles de liquidez</h3>
+<p>Son los máximos y mínimos de 12h y 4h que el precio todavía no ha superado. Un máximo o mínimo cuenta cuando es el más alto o más bajo entre 3 velas a cada lado. Se supone que cerca de ellos hay muchas órdenes acumuladas (stops).</p>
+<h3>2. Barrido</h3>
+<p>Una vela de 1h pasa un nivel con la mecha y cierra de vuelta del lado de origen. Un barrido de <b>mínimos</b> sugiere un posible giro al alza y uno de <b>máximos</b>, un posible giro a la baja. Es una hipótesis, no una garantía. El bot revisa las últimas 3 velas cerradas, por si GitHub se retrasa.</p>
+<h3>3. Puntaje (1 a 5)</h3>
+<p>Un punto por cada condición cumplida:</p>
+<ul><li><b>Barrido:</b> siempre suma, es la base del evento.</li>
+<li><b>Nivel importante:</b> el nivel es de 12h, o hay otros niveles casi iguales (a menos de 0,15%).</li>
+<li><b>Caída de OI:</b> el open interest baja y esa caída está entre el 15% más fuerte de las últimas 100 velas.</li>
+<li><b>Funding extremo:</b> en mínimos, funding muy bajo (shorts cargados); en máximos, muy alto (longs cargados). "Muy" significa estar entre el 15% más extremo de los últimos 100 pagos.</li>
+<li><b>Volumen alto:</b> el volumen de la vela es 2 veces el promedio de las 20 anteriores o más.</li></ul>
+<h3>4. Variantes</h3>
+<ul><li><b>A:</b> las 5 condiciones. <b>B:</b> 3 o más, con al menos una de derivados (OI o funding). <b>C:</b> cualquier barrido.</li></ul>
+<h3>5. Seguimiento</h3>
+<p>De cada evento se anota cuánto cambió el precio 4 y 24 horas después. Los umbrales son fijos y no se ajustan mirando resultados, para evitar el sobreajuste.</p>
+<h3>Limitaciones</h3>
+<ul><li>Los precios son spot de Binance y difieren unos dólares del gráfico de perpetuos.</li>
+<li>El open interest viene de OKX y no se comporta igual que el de Binance.</li>
+<li>Con pocos eventos por semana, hacen falta semanas para comparar variantes con sentido.</li>
+<li>Es una herramienta informativa, no asesoría financiera.</li></ul>
+
+<h2 style="margin-top:22px">Manual de la página</h2>
+<h3>Pestaña Resumen</h3>
+<ul><li><b>Estado (arriba a la derecha):</b> hora de los datos y semáforo. Verde: menos de 90 minutos. Amarillo: menos de 3 horas. Rojo: más, y conviene revisar GitHub Actions. Los ✅ y ❌ indican si Binance, el open interest y el funding respondieron.</li>
+<li><b>Tarjetas:</b> precio de cierre de la última vela de 1h, cambio y rango de 24h, hora de apertura de la última vela cerrada, cantidad de niveles vigentes y de eventos registrados.</li>
+<li><b>Condiciones de la última vela:</b> cada barra muestra el valor actual (relleno oscuro) frente a su umbral (marca naranja). "Cumple" significa que esa condición se cumpliría si hubiera un barrido en esa vela. Por sí solas no son una señal.</li>
+<li><b>Niveles vigentes:</b> toca el título para desplegar. Filtra por tipo, origen y distancia. La distancia es contra el precio actual: + si el nivel está por encima, − si está por debajo. "Casi iguales" cuenta otros niveles a menos de 0,15%.</li></ul>
+<h3>Pestaña Gráfico y eventos</h3>
+<ul><li><b>Gráfico:</b> botones 1h, 4h y 12h para cambiar de temporalidad. Zoom con la rueda del mouse o pellizcando, y arrastra para moverte. "Ver todo" muestra todas las velas y "Niveles" muestra u oculta las líneas punteadas (rojas para máximos, verdes para mínimos, con su origen).</li>
+<li><b>Flechas:</b> ▲ barrido de mínimos, ▼ barrido de máximos, con el puntaje al lado. Las naranjas son variante A.</li>
+<li><b>Paneles de abajo:</b> open interest y funding, que se mueven junto con el gráfico principal. Todas las horas son de Colombia.</li>
+<li><b>Historial de eventos:</b> el más reciente arriba. Filtra por tipo o variante. "Cambio 4h" y "24h" quedan vacíos hasta que pase ese tiempo. Toca un evento para verlo en el gráfico, y "Descargar CSV" guarda la tabla.</li>
+<li><b>Estadísticas por variante:</b> "A favor" cuenta las veces que el precio se movió en la dirección esperada (subida tras mínimos, bajada tras máximos). "Cambio medio" está medido en esa misma dirección. Con pocos eventos no son conclusivas.</li></ul>
+<h3>Glosario</h3>
+<ul><li><b>Mecha:</b> la parte fina de la vela, entre el cierre y el máximo o mínimo que tocó.</li>
+<li><b>Open interest (OI):</b> contratos de futuros abiertos. Cuando cae, se están cerrando posiciones.</li>
+<li><b>Funding:</b> pago periódico entre longs y shorts. Alto: hay más longs. Bajo o negativo: hay más shorts.</li></ul></section></div>
 <p class="k">Herramienta informativa, no es asesoría financiera. Precios spot de Binance; funding y open interest de OKX.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
@@ -66,7 +110,7 @@ fetch('data.json?'+Date.now()).then(r=>r.json()).then(d=>{D=d;init()}).catch(()=
 function init(){
  const m=(Date.now()-D.actualizado)/6e4,c=m<90?'#0f9d7a':m<180?'#b7791f':'#d6453d',F=D.fuentes,ok=x=>x?'✅':'❌';
  $('#est').innerHTML=`<span class="dot" style="background:${c}"></span>Datos de ${fc(D.actualizado)} (hace ${m<60?Math.round(m)+' min':(m/60).toFixed(1)+' h'}) · Binance ${ok(F.velas)} · OI ${ok(F.oi)} · Funding ${ok(F.funding)}`;
- resumen();condiciones();graficos();niveles();stats();eventos();
+ resumen();condiciones();niveles();stats();eventos();tabs();
 }
 function resumen(){
  const L=D.velas['1h'],u=L[L.length-1],p=L[L.length-25],c24=p?(u[4]/p[4]-1)*100:null,r=L.slice(-24);
@@ -112,9 +156,20 @@ function pintar(fit){
  if(fit)ch.timeScale().setVisibleLogicalRange({from:V.length-120,to:V.length+5});
 }
 function niveles(){
- const r=D.niveles.map(n=>({...n,d:(n.precio/D.precio-1)*100})).sort((a,b)=>Math.abs(a.d)-Math.abs(b.d));
- $('#tn').innerHTML='<tr><th>Tipo</th><th>Origen</th><th>Nivel</th><th>Distancia al precio</th><th>Niveles casi iguales</th><th>Formado</th></tr>'
- +(r.map(n=>`<tr><td class="${n.tipo=='maximos'?'dn':'up'}">${n.tipo=='maximos'?'Máximo':'Mínimo'}</td><td>${n.origen}</td><td>${f(n.precio)}</td><td>${n.d>0?'+':''}${f(n.d)}%</td><td>${n.iguales}</td><td>${fc(n.t).slice(0,10)}</td></tr>`).join('')||'<tr><td>No hay niveles vigentes</td></tr>');
+ const all=D.niveles.map(n=>({...n,d:(n.precio/D.precio-1)*100})).sort((a,b)=>Math.abs(a.d)-Math.abs(b.d)),c=all[0];
+ $('#nres').textContent=c?`· ${all.length} niveles · más cercano: ${c.tipo=='maximos'?'máximo':'mínimo'} ${c.origen} a ${c.d>0?'+':''}${f(c.d)}%`:'· ninguno';
+ const draw=()=>{const t=$('#nt').value,o=$('#no').value,m=+$('#nd').value||1e9,r=all.filter(n=>(!t||n.tipo==t)&&(!o||n.origen==o)&&Math.abs(n.d)<=m);
+  $('#tn').innerHTML='<tr><th>Tipo</th><th>Origen</th><th>Nivel</th><th>Distancia al precio</th><th>Niveles casi iguales</th><th>Formado</th></tr>'
+  +(r.map(n=>`<tr><td class="${n.tipo=='maximos'?'dn':'up'}">${n.tipo=='maximos'?'Máximo':'Mínimo'}</td><td>${n.origen}</td><td>${f(n.precio)}</td><td>${n.d>0?'+':''}${f(n.d)}%</td><td>${n.iguales}</td><td>${fc(n.t).slice(0,10)}</td></tr>`).join('')||'<tr><td>Ningún nivel con esos filtros</td></tr>')};
+ ['#nt','#no','#nd'].forEach(s=>$(s).onchange=draw);draw();
+}
+let gr=0;
+function tabs(){
+ const go=p=>{document.querySelectorAll('.pg').forEach(x=>x.hidden=x.id!=p);
+  document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p==p));
+  if(p=='p2'&&!gr){gr=1;graficos()}history.replaceState(null,'','#'+p)};
+ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(b.dataset.p));
+ const q=location.hash.slice(1);go(['p1','p2','p3'].includes(q)?q:'p1');
 }
 function stats(){
  let h='<tr><th>Variante</th><th>Eventos</th><th>Con dato a 4h</th><th>A favor a 4h</th><th>Cambio medio 4h*</th><th>Con dato a 24h</th><th>A favor a 24h</th><th>Cambio medio 24h*</th></tr>';
