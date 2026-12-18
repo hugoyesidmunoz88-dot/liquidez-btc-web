@@ -27,7 +27,7 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-sp
 th{color:var(--mu);font-weight:500}
 tr.ev{cursor:pointer}tr.ev:hover{background:var(--bg)}
 .up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
-#g{height:420px}#go,#gf{height:120px;margin-top:4px}
+#g{height:420px}#go,#gf{height:90px;margin-top:4px}
 @media(max-width:600px){#g{height:320px}}
 nav{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
 nav button{padding:7px 14px}
@@ -36,6 +36,8 @@ summary:focus-visible{outline:2px solid var(--ac)}
 .guia h3{font-size:14px;margin:16px 0 4px}
 .guia p,.guia li{max-width:78ch;margin:4px 0}
 .guia ul{padding-left:20px;margin:4px 0}
+tr.hl,tr.hl:hover{background:#fff1cf;outline:2px solid var(--ac);outline-offset:-2px}
+#tip{position:absolute;z-index:5;background:var(--tx);color:var(--pn);padding:4px 8px;font-size:12px;border-radius:2px;pointer-events:none;white-space:nowrap}
 </style></head><body><main>
 <div class="top"><h1>Monitor de liquidez BTC</h1><div id="est" class="k">Cargando…</div></div>
 <nav><button data-p="p1" class="on">Resumen</button><button data-p="p2">Gráfico y eventos</button><button data-p="p3">Guía</button></nav><div id="p1" class="pg"><section><div class="grid" id="res"></div></section><section><h2>Condiciones de la última vela cerrada (1h)</h2><div class="grid" id="cond"></div></section><section><details id="dn"><summary><b>Niveles vigentes</b> <span class="k" id="nres"></span></summary>
@@ -46,16 +48,16 @@ summary:focus-visible{outline:2px solid var(--ac)}
 <div class="top"><h2>Gráfico</h2><div>
 <button data-tf="1h" class="on">1h</button> <button data-tf="4h">4h</button> <button data-tf="12h">12h</button>
 <button id="bn" class="on">Niveles</button> <button id="bf">Ver todo</button></div></div>
-<div id="g"></div>
-<div class="k">Open interest (BTC, OKX)</div><div id="go"></div>
-<div class="k">Funding (%, OKX)</div><div id="gf"></div>
+<div id="gw" style="position:relative"><div id="g"></div><div id="tip" hidden></div></div>
+<details open><summary class="k">Open interest (BTC, OKX)</summary><div id="go"></div></details>
+<details open><summary class="k">Funding (%, OKX)</summary><div id="gf"></div></details>
 <div class="k">Hora de Colombia (UTC-5). Flechas = barridos: ▲ mínimos, ▼ máximos; naranja = variante A. Las líneas punteadas son niveles vigentes.</div>
 </section><section>
 <div class="top"><h2>Historial de eventos</h2><div>
 <select id="ft"><option value="">Tipo: todos</option><option value="minimos">Mínimos</option><option value="maximos">Máximos</option></select>
 <select id="fv"><option value="">Variante: todas</option><option>A</option><option>B</option><option>C</option></select>
 <button id="csv">Descargar CSV</button></div></div>
-<div class="w"><table id="te"></table></div>
+<div class="w" style="max-height:360px;overflow:auto"><table id="te"></table></div>
 <div class="k">Toca un evento para verlo en el gráfico.</div>
 </section><section><h2>Estadísticas por variante</h2><div class="w"><table id="ts"></table></div><div class="k" id="aviso"></div></section></div><div id="p3" class="pg" hidden><section class="guia"><h2>Qué hace el bot</h2>
 <p>Cada hora, GitHub ejecuta el programa. Este descarga las velas de BTC (Binance spot, en 12h, 4h y 1h) y el funding y open interest (OKX). Luego busca <b>barridos de liquidez</b> y, si encuentra uno nuevo, te avisa por Telegram y lo guarda en el historial.</p>
@@ -88,8 +90,8 @@ summary:focus-visible{outline:2px solid var(--ac)}
 <li><b>Niveles vigentes:</b> toca el título para desplegar. Filtra por tipo, origen y distancia. La distancia es contra el precio actual: + si el nivel está por encima, − si está por debajo. "Casi iguales" cuenta otros niveles a menos de 0,15%.</li></ul>
 <h3>Pestaña Gráfico y eventos</h3>
 <ul><li><b>Gráfico:</b> botones 1h, 4h y 12h para cambiar de temporalidad. Zoom con la rueda del mouse o pellizcando, y arrastra para moverte. "Ver todo" muestra todas las velas y "Niveles" muestra u oculta las líneas punteadas (rojas para máximos, verdes para mínimos, con su origen).</li>
-<li><b>Flechas:</b> ▲ barrido de mínimos, ▼ barrido de máximos, con el puntaje al lado. Las naranjas son variante A.</li>
-<li><b>Paneles de abajo:</b> open interest y funding, que se mueven junto con el gráfico principal. Todas las horas son de Colombia.</li>
+<li><b>Flechas:</b> ▲ barrido de mínimos, ▼ barrido de máximos, con el puntaje al lado. Las naranjas son variante A. Al pasar el cursor sobre una flecha aparece un resumen del evento y se marca en el historial.</li>
+<li><b>Paneles de abajo:</b> open interest y funding, que se mueven junto con el gráfico principal. Toca su título para plegarlos o desplegarlos. Todas las horas son de Colombia.</li>
 <li><b>Historial de eventos:</b> el más reciente arriba. Filtra por tipo o variante. "Cambio 4h" y "24h" quedan vacíos hasta que pase ese tiempo. Toca un evento para verlo en el gráfico, y "Descargar CSV" guarda la tabla.</li>
 <li><b>Estadísticas por variante:</b> "A favor" cuenta las veces que el precio se movió en la dirección esperada (subida tras mínimos, bajada tras máximos). "Cambio medio" está medido en esa misma dirección. Con pocos eventos no son conclusivas.</li></ul>
 <h3>Glosario</h3>
@@ -144,7 +146,24 @@ function graficos(){
  TFB().forEach(b=>b.onclick=()=>{tf=b.dataset.tf;sel();pintar(true)});
  $('#bn').onclick=e=>{e.target.classList.toggle('on');pintar(false)};
  $('#bf').onclick=()=>ch.timeScale().fitContent();
+ ch.subscribeCrosshairMove(p=>{
+  let L=[];const c=p.time&&p.point?p.seriesData.get(cs):null;
+  if(c){const yl=cs.priceToCoordinate(c.low),yh=cs.priceToCoordinate(c.high),y=p.point.y;
+   L=(evAt[p.time]||[]).filter(e=>e.tipo=='minimos'?(y>=yl-4&&y<=yl+45):(y<=yh+4&&y>=yh-45))}
+  resaltar(L,p.point);
+ });
+ document.querySelectorAll('#p2 details').forEach(d=>d.ontoggle=()=>{const r=ch.timeScale().getVisibleRange();if(r&&d.open)try{co.timeScale().setVisibleRange(r);cf.timeScale().setVisibleRange(r)}catch(e){}});
  pintar(true);
+}
+let evAt={};
+function resaltar(L,pt){
+ const tip=$('#tip'),w=$('#te').parentElement;
+ document.querySelectorAll('tr.ev.hl').forEach(r=>r.classList.remove('hl'));
+ if(!L.length){tip.hidden=true;return}
+ L.forEach(e=>{const r=document.querySelector(`tr.ev[data-t="${e.t_ms}"]`);
+  if(r){r.classList.add('hl');w.scrollTop+=r.getBoundingClientRect().top-w.getBoundingClientRect().top-w.clientHeight/2}});
+ tip.innerHTML=L.map(e=>`${e.tipo=='maximos'?'Máximos':'Mínimos'} ${e.origen} · ${f(e.nivel_principal)} · ${e.puntos}/5 · var. ${['A','B','C'].filter(v=>e[v]=='si').join('')}`).join('<br>');
+ tip.style.left=Math.min(pt.x+14,$('#gw').clientWidth-240)+'px';tip.style.top=Math.max(pt.y-50,4)+'px';tip.hidden=false;
 }
 const sel=()=>TFB().forEach(x=>x.classList.toggle('on',x.dataset.tf==tf));
 function pintar(fit){
@@ -153,6 +172,7 @@ function pintar(fit){
  lines.forEach(l=>cs.removePriceLine(l));lines=[];
  if($('#bn').classList.contains('on'))D.niveles.forEach(n=>lines.push(cs.createPriceLine({price:n.precio,color:n.tipo=='maximos'?'#d6453d':'#0f9d7a',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:n.origen})));
  cs.setMarkers(D.eventos.map(e=>({time:Math.floor(e.t_ms/d)*d/1e3-OFF,position:e.tipo=='minimos'?'belowBar':'aboveBar',color:e.A=='si'?'#e08a00':e.tipo=='minimos'?'#0f9d7a':'#d6453d',shape:e.tipo=='minimos'?'arrowUp':'arrowDown',text:e.puntos+'/5'})).filter(m=>m.time>=t0).sort((a,b)=>a.time-b.time));
+ evAt={};D.eventos.forEach(e=>{const t=Math.floor(e.t_ms/d)*d/1e3-OFF;(evAt[t]=evAt[t]||[]).push(e)});
  if(fit)ch.timeScale().setVisibleLogicalRange({from:V.length-120,to:V.length+5});
 }
 function niveles(){
